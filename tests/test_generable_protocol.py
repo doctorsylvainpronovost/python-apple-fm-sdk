@@ -7,6 +7,8 @@ Test Foundation Models Generable protocol behavior
 
 import apple_fm_sdk as fm
 import pytest
+import json
+import tester_schemas.schemas as tester_schemas
 
 
 def test_direct_subclass_raises_error():
@@ -66,3 +68,33 @@ def test_error_message_content():
     assert "@fm.generable()" in error_message or "decorator" in error_message
 
     print(f"✓ Error message is helpful: '{error_message}'")
+
+
+def test_generated_content_to_json_with_nested_generables():
+    """Test nested generable objects serialize to JSON safely."""
+    print("\n=== Testing Nested Generable JSON Serialization ===")
+
+    cat = tester_schemas.Cat(
+        name="Whiskers",
+        age=tester_schemas.Age(years=1, months=3),
+        profile="Friendly kitten",
+    )
+    person = tester_schemas.Person(
+        age=40,
+        children=[tester_schemas.Person(age=10, children=[], name="Kid")],
+        name="Parent",
+    )
+    club = tester_schemas.PetClub(
+        members=[person],
+        cats=[cat],
+        hedgehogs=[],
+        otherPets=["parrot"],
+        presidentName="Parent",
+    )
+
+    payload = json.loads(club.generated_content.to_json())
+    assert payload["presidentName"] == "Parent"
+    assert payload["otherPets"] == ["parrot"]
+    assert payload["members"][0]["children"][0]["name"] == "Kid"
+    assert payload["cats"][0]["age"] == {"years": 1, "months": 3}
+    print("✓ Nested generables serialize to JSON-compatible payload")
