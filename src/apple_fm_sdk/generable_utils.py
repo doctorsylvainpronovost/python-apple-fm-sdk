@@ -42,7 +42,7 @@ from .generable import (
 )
 from .generation_property import Property
 from dataclasses import dataclass, field
-from typing import Optional, Union, get_type_hints, get_args, Type, List
+from typing import Optional, Union, get_type_hints, get_args, Type, List, Any
 import logging
 
 logger = logging.getLogger(__name__)
@@ -251,6 +251,27 @@ def generation_schema(cls_inner, description: Optional[str] = None) -> Generatio
 # MARK: - GeneratedContent Helpers
 
 
+def _to_json_compatible(value: Any) -> Any:
+    """Recursively convert nested generable/dataclass values into JSON-safe types."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+
+    if isinstance(value, (list, tuple, set)):
+        return [_to_json_compatible(item) for item in value]
+
+    if isinstance(value, dict):
+        return {key: _to_json_compatible(item) for key, item in value.items()}
+
+    # Handle nested @fm.generable objects and plain dataclass instances.
+    if hasattr(value, "__dataclass_fields__"):
+        return {
+            field_name: _to_json_compatible(getattr(value, field_name))
+            for field_name in value.__dataclass_fields__
+        }
+
+    return value
+
+
 # Add ConvertibleFromGeneratedContent support
 def _from_generated_content(cls_inner, content: GeneratedContent):
     """Create instance from GeneratedContent."""
@@ -276,7 +297,7 @@ def generated_content(self) -> GeneratedContent:
     """Convert this instance to GeneratedContent."""
     content_dict = {}
     for field_name in self.__dataclass_fields__:
-        content_dict[field_name] = getattr(self, field_name)
+        content_dict[field_name] = _to_json_compatible(getattr(self, field_name))
     return GeneratedContent(content_dict)
 
 
